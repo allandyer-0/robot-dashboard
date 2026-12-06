@@ -19,13 +19,15 @@ on conflict (fuente) do nothing;
 -- ---------------------------------------------------------------------
 -- Usuario propio del robot: SOLO puede reemplazar los datos del MEF e InfObras.
 -- No puede leer ni tocar priorizaciones, pedidos, historial ni usuarios.
--- ANTES de correr: cambie CAMBIE_ESTA_CLAVE por una clave larga (letras y números, sin @ : / ?).
+-- La clave se genera aquí mismo al azar y se muestra al final (no hay que escribir nada).
 -- ---------------------------------------------------------------------
-do $$ begin
+drop table if exists pg_temp.clave_robot;
+create temp table clave_robot as select md5(random()::text || clock_timestamp()::text) || substr(md5(random()::text), 1, 8) as clave;
+do $$ declare c text := (select clave from clave_robot); begin
   if not exists (select 1 from pg_roles where rolname = 'robot_carga') then
-    create role robot_carga login password 'CAMBIE_ESTA_CLAVE';
+    execute format('create role robot_carga login password %L', c);
   else
-    alter role robot_carga login password 'CAMBIE_ESTA_CLAVE';
+    execute format('alter role robot_carga login password %L', c);
   end if;
 end $$;
 grant usage on schema public to robot_carga;
@@ -43,3 +45,6 @@ do $$ declare t text; begin
     execute format('create policy robot_carga_todo on public.%I for all to robot_carga using (true) with check (true)', t);
   end loop;
 end $$;
+
+-- Copie esta clave: va en la conexión del robot (GitHub → secret SUPABASE_DB_URL)
+select clave as "CLAVE DEL ROBOT" from clave_robot;
