@@ -5,7 +5,9 @@ Uso: SUPABASE_DB_URL=postgresql://... python robot/cargar.py <carpeta_salida> <f
 import os, sys, time, psycopg
 
 OUT, CORTE, INFOBRAS = sys.argv[1].rstrip('/') + '/', sys.argv[2], sys.argv[3]
-URL = os.environ['SUPABASE_DB_URL']
+URL = os.environ.get('SUPABASE_DB_URL', '').strip()
+if not URL:
+    raise SystemExit('Falta el secret SUPABASE_DB_URL en GitHub (Settings → Secrets and variables → Actions). Ver README.')
 
 # Tablas de carga (todo texto, como los CSV) → tabla final
 CARGAS = {
