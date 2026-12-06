@@ -3,6 +3,7 @@ Solo reemplaza datos del MEF e InfObras: priorizaciones, pedidos e historial NO 
 Uso: SUPABASE_DB_URL=postgresql://... python robot/cargar.py <carpeta_salida> <fecha_corte> <fecha_infobras>
 """
 import os, re, sys, time, psycopg
+import pandas as pd
 
 OUT, CORTE, INFOBRAS = sys.argv[1].rstrip('/') + '/', sys.argv[2], sys.argv[3]
 URL = os.environ.get('SUPABASE_DB_URL', '').strip()
@@ -128,31 +129,43 @@ def conectar():
     return cx
 
 
+LOTE = 20000  # filas por transacción: las tablas temporales nunca pasan de unos pocos MB (el disco gratuito es chico)
+
+
 def cargar_tabla(cx, k, cols):
     t = DESTINO[k]
     with cx.cursor() as cur:
-        cur.execute(f'create temp table carga_{k} ({", ".join(c.strip() + " text" for c in cols.split(","))}) on commit drop')
-        with cur.copy(f'copy carga_{k} ({cols}) from stdin with (format csv, header true)') as cp, open(OUT + k + '.csv', 'rb') as f:
-            while b := f.read(1 << 20):
-                cp.write(b)
-        cur.execute(BLOQUES[t])
         cur.execute("select column_name from information_schema.columns where table_schema = 'public' and table_name = %s and column_name <> 'cui' "
                     "and is_generated = 'NEVER' order by ordinal_position", (t,))
         c = [f'"{r[0]}"' for r in cur.fetchall() if COLUMNAS[t] is None or r[0] in COLUMNAS[t]]
-        todas = ', '.join(['cui'] + c)
-        cur.execute(f'insert into public.{t} ({todas}) select {todas} from nuevo_{t} on conflict (cui) do update set ({", ".join(c)}) = row({", ".join("excluded." + x for x in c)}) '
-                    f'where ({", ".join(f"public.{t}." + x for x in c)}) is distinct from ({", ".join("excluded." + x for x in c)})')
-        cambiadas = cur.rowcount
-        # Las obras priorizadas (por la Presidenta, la base nacional o la Búsqueda libre) NUNCA se retiran:
-        # si culminan y salen de la lista de activas del MEF, se quedan con sus últimos datos.
-        if not BORRAR:
-            cx.commit()
-            return cambiadas, 0
-        cur.execute(f'delete from public.{t} x where not exists (select 1 from nuevo_{t} n where n.cui = x.cui) '
-                    'and x.cui not in (select cui from public.priorizacion_libre where cui is not null '
-                    'union select cui::text from public.pedido where cui is not null)')
-        borradas = cur.rowcount
+        cur.execute(f'drop table if exists quedan_{k}; create temp table quedan_{k} (cui text primary key)')  # CUIs que siguen (dura toda la sesión)
     cx.commit()
+    todas = ', '.join(['cui'] + c)
+    upsert = (f'insert into public.{t} ({todas}) select {todas} from nuevo_{t} on conflict (cui) do update set ({", ".join(c)}) = row({", ".join("excluded." + x for x in c)}) '
+              f'where ({", ".join(f"public.{t}." + x for x in c)}) is distinct from ({", ".join("excluded." + x for x in c)})')
+    cambiadas = 0
+    for trozo in pd.read_csv(OUT + k + '.csv', dtype=str, keep_default_na=False, chunksize=LOTE):
+        datos = trozo.to_csv(index=False).encode('utf-8')
+        with cx.cursor() as cur:
+            cur.execute(f'create temp table carga_{k} ({", ".join(x.strip() + " text" for x in cols.split(","))}) on commit drop')
+            with cur.copy(f'copy carga_{k} ({cols}) from stdin with (format csv, header true)') as cp:
+                cp.write(datos)
+            cur.execute(BLOQUES[t])
+            cur.execute(upsert)
+            cambiadas += cur.rowcount
+            cur.execute(f'insert into quedan_{k} select cui from nuevo_{t} on conflict do nothing')
+        cx.commit()
+    # Retirar las que ya no están. Las obras priorizadas (Presidenta, base nacional o Búsqueda libre) NUNCA se retiran:
+    # si culminan y salen de la lista de activas del MEF, se quedan con sus últimos datos.
+    borradas = 0
+    if BORRAR:
+        with cx.cursor() as cur:
+            cur.execute(f'delete from public.{t} x where not exists (select 1 from quedan_{k} q where q.cui = x.cui) '
+                        'and x.cui not in (select cui from public.priorizacion_libre where cui is not null '
+                        'union select cui::text from public.pedido where cui is not null)')
+            borradas = cur.rowcount
+            cur.execute(f'drop table quedan_{k}')
+        cx.commit()
     return cambiadas, borradas
 
 
@@ -195,12 +208,14 @@ for k, cols in CARGAS.items():
     else:
         fallas.append(DESTINO[k])
     try:
+        cx.rollback()
         cx.autocommit = True
         cx.execute(f'analyze public.{DESTINO[k]}')
     except Exception:
         pass
     finally:
-        cx.autocommit = False
+        try: cx.autocommit = False
+        except Exception: pass
 if fallas:
     raise SystemExit(f'No se pudieron cargar: {fallas} (esas tablas siguen con los datos anteriores).')
 cx.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(infobras)s, 'DD-MM-YYYY'), now(), %(inf)s)", '').replace('%(mef)s),', '%(mef)s)'),
