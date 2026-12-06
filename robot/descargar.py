@@ -51,12 +51,16 @@ print('InfObras – Obras públicas')
 # El nombre del archivo lleva la fecha (p. ej. "DataSet-Obras-Publicas 05-12-2026"): se toma de la página; si no, se prueba hoy y los días anteriores
 nombre = None
 try:
-    html = urllib.request.urlopen(urllib.request.Request(INFOBRAS + '/DataSets', headers=AGENTE), timeout=60).read().decode('utf-8', 'ignore')
+    html = urllib.request.urlopen(urllib.request.Request(INFOBRAS + '/DataSets', headers=AGENTE), timeout=30).read().decode('utf-8', 'ignore')
     m = re.search(r'filename=(DataSet-Obras-Publicas[^&"\']+)', html)
     if m: nombre = urllib.parse.unquote(m.group(1))
 except Exception as e:
     print('  no se pudo leer la página de InfObras:', e)
-candidatos = [nombre] if nombre else []
+# InfObras bloquea servidores fuera del Perú: si la página no responde, se salta (las obras recibidas quedan como estaban)
+if nombre is None:
+    print('  ⚠ InfObras no responde desde este servidor: se mantienen las obras recibidas de la última carga')
+    raise SystemExit(0)
+candidatos = [nombre]
 hoy = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(hours=5)  # hora de Lima
 candidatos += [f'DataSet-Obras-Publicas {(hoy - dt.timedelta(days=k)):%d-%m-%Y}' for k in range(0, 4)]
 # InfObras es opcional: si no responde, se mantienen las obras recibidas de la última carga (el MEF se actualiza igual)
