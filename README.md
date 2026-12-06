@@ -43,3 +43,13 @@ Solo reemplaza datos públicos del MEF e InfObras. **Nunca toca priorizaciones, 
 | `robot/cargar.py` | Carga todo en Supabase (una transacción) |
 | `datos/pobreza2018.rda` | Pobreza monetaria por distrito (INEI 2018) |
 | `.github/workflows/actualizar.yml` | Horario y pasos del robot |
+
+## InfObras (obras recibidas): un clic desde una computadora en el Perú
+
+InfObras no responde a servidores de fuera del Perú, así que esa parte se corre desde una laptop en Lima:
+
+1. Copie la carpeta `infobras_laptop` a su computadora (Windows, con Python instalado).
+2. Doble clic en **`ACTUALIZAR_INFOBRAS.bat`**.
+3. La primera vez le pide la dirección de conexión (la misma del secret `SUPABASE_DB_URL`) y la guarda en `conexion.txt` (no la suba a GitHub).
+
+Tarda 2–3 minutos. Basta una vez al mes.
