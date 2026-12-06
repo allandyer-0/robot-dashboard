@@ -14,9 +14,15 @@ if not exist "actualizar_infobras.py" (
 set PY=
 py -3 -c "import sys" >nul 2>nul && set PY=py -3
 if not defined PY python -c "import sys" >nul 2>nul && set PY=python
+if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not defined PY (
-  echo [X] No encuentro Python en esta computadora.
-  echo     Instalelo desde https://www.python.org/downloads/ y marque "Add python.exe to PATH".
+  echo No hay Python en esta computadora: lo instalo ahora ^(solo la primera vez, 1-2 minutos^)...
+  winget install -e --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements
+  if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+)
+if not defined PY (
+  echo [X] No se pudo instalar Python automaticamente.
+  echo     Instalelo desde https://www.python.org/downloads/ marcando "Add python.exe to PATH" y vuelva a hacer doble clic.
   goto fin
 )
 echo Usando: %PY%
