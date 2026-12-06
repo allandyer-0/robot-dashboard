@@ -12,12 +12,12 @@ ARCHIVOS_MEF = ['DETALLE_INVERSIONES.csv', 'FORMATO_12B.csv', 'ESTADO_SITUACIONA
 INFOBRAS = 'https://infobras.contraloria.gob.pe/InfobrasWeb'
 
 
-def bajar(url, destino, minimo_mb):
+def bajar(url, destino, minimo_mb, intentos=3, espera=30, timeout=600):
     """Descarga con 3 intentos; falla si el archivo pesa menos de lo esperado (descarga cortada o página de error)."""
-    for intento in range(1, 4):
+    for intento in range(1, intentos + 1):
         try:
             req = urllib.request.Request(url, headers=AGENTE)
-            with urllib.request.urlopen(req, timeout=600) as r, open(destino + '.tmp', 'wb') as f:
+            with urllib.request.urlopen(req, timeout=timeout) as r, open(destino + '.tmp', 'wb') as f:
                 modificado = r.headers.get('Last-Modified')
                 while True:
                     b = r.read(1 << 20)
@@ -30,7 +30,7 @@ def bajar(url, destino, minimo_mb):
             return modificado
         except Exception as e:
             print(f'  intento {intento} falló: {e}')
-            time.sleep(30 * intento)
+            time.sleep(espera * intento)
     raise SystemExit(f'No se pudo descargar {url}')
 
 
@@ -43,7 +43,7 @@ for a in ARCHIVOS_MEF:
         try: fecha_mef = email.utils.parsedate_to_datetime(m) - dt.timedelta(hours=5)
         except Exception: pass
 # Fecha de los datos del MEF: la de publicación del archivo de detalle (si el servidor no la da, la de hoy en Lima)
-fecha_mef = fecha_mef or (dt.datetime.utcnow() - dt.timedelta(hours=5))
+fecha_mef = fecha_mef or (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(hours=5))
 open(os.path.join(DESTINO, 'MEF_FECHA.txt'), 'w').write(f'{fecha_mef:%Y-%m-%d}')
 print('  fecha de los datos del MEF:', f'{fecha_mef:%Y-%m-%d}')
 
@@ -51,21 +51,22 @@ print('InfObras – Obras públicas')
 # El nombre del archivo lleva la fecha (p. ej. "DataSet-Obras-Publicas 05-12-2026"): se toma de la página; si no, se prueba hoy y los días anteriores
 nombre = None
 try:
-    html = urllib.request.urlopen(urllib.request.Request(INFOBRAS + '/DataSets', headers=AGENTE), timeout=120).read().decode('utf-8', 'ignore')
+    html = urllib.request.urlopen(urllib.request.Request(INFOBRAS + '/DataSets', headers=AGENTE), timeout=60).read().decode('utf-8', 'ignore')
     m = re.search(r'filename=(DataSet-Obras-Publicas[^&"\']+)', html)
     if m: nombre = urllib.parse.unquote(m.group(1))
 except Exception as e:
     print('  no se pudo leer la página de InfObras:', e)
 candidatos = [nombre] if nombre else []
-hoy = dt.datetime.utcnow() - dt.timedelta(hours=5)  # hora de Lima
+hoy = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(hours=5)  # hora de Lima
 candidatos += [f'DataSet-Obras-Publicas {(hoy - dt.timedelta(days=k)):%d-%m-%Y}' for k in range(0, 4)]
-for n in candidatos:
+# InfObras es opcional: si no responde, se mantienen las obras recibidas de la última carga (el MEF se actualiza igual)
+for n in dict.fromkeys(candidatos):
     q = urllib.parse.urlencode({'filename': n, 'name': n, 'contentType': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'extension': '.xlsx'})
     try:
-        bajar(f'{INFOBRAS}/Archivo/DownloadFile?{q}', os.path.join(DESTINO, 'INFOBRAS_OBRAS.xlsx'), 30)
+        bajar(f'{INFOBRAS}/Archivo/DownloadFile?{q}', os.path.join(DESTINO, 'INFOBRAS_OBRAS.xlsx'), 30, intentos=2, espera=15, timeout=120)
         open(os.path.join(DESTINO, 'INFOBRAS_FECHA.txt'), 'w').write(n.split()[-1])
         break
     except SystemExit:
         continue
 else:
-    raise SystemExit('No se pudo descargar el dataset de InfObras')
+    print('  ⚠ InfObras no respondió: se mantienen las obras recibidas de la última carga')

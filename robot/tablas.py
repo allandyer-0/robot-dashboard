@@ -76,14 +76,17 @@ print('desactivadas', len(s))
 
 # ---------- Obras recibidas según InfObras: todas las obras de ese CUI con recepción total
 #            y que cubren la inversión (costo ≥ 80 % del costo actualizado del MEF, o el MEF marca 95 % o más de avance físico)
-o = pd.read_excel(U + 'INFOBRAS_OBRAS.xlsx', skiprows=3, dtype=str, engine='openpyxl')
-o['cui'] = o['Codigo unico de inversión'].str.strip().str.replace(r'\.0$', '', regex=True)
-o = o[o.cui.notna() & (o.cui != '')]
-o['rec'] = o['¿Tiene recepción total?'].eq('Si')
-o['costo_obra'] = num(o['Costo de obra en soles según ET en soles']).fillna(num(o['Monto del contrato  en soles']))
-o['frec'] = pd.to_datetime(o['Fecha de recepción'], errors='coerce', dayfirst=True)
-g = o.groupby('cui').agg(rec=('rec', 'all'), costo_obra=('costo_obra', 'sum'), fecha=('frec', 'max'), cod=('Código INFOBRAS', 'first'))
-m = m.join(g, on='cui')
-r = m[(m.rec == True) & ((m.costo_obra >= 0.8 * m.costo) | (m.av >= 95))]
-pd.DataFrame({'cui': r.cui, 'fecha_recepcion': r.fecha.dt.strftime('%Y-%m-%d'), 'codigo_infobras': r.cod}).drop_duplicates('cui').to_csv(OUT + 'recibida.csv', index=False)
-print('recibidas', len(r), '| obras InfObras', len(o))
+if not os.path.exists(U + 'INFOBRAS_OBRAS.xlsx'):
+    print('recibidas: sin archivo de InfObras, se mantienen las de la última carga')
+else:
+    o = pd.read_excel(U + 'INFOBRAS_OBRAS.xlsx', skiprows=3, dtype=str, engine='openpyxl')
+    o['cui'] = o['Codigo unico de inversión'].str.strip().str.replace(r'\.0$', '', regex=True)
+    o = o[o.cui.notna() & (o.cui != '')]
+    o['rec'] = o['¿Tiene recepción total?'].eq('Si')
+    o['costo_obra'] = num(o['Costo de obra en soles según ET en soles']).fillna(num(o['Monto del contrato  en soles']))
+    o['frec'] = pd.to_datetime(o['Fecha de recepción'], errors='coerce', dayfirst=True)
+    g = o.groupby('cui').agg(rec=('rec', 'all'), costo_obra=('costo_obra', 'sum'), fecha=('frec', 'max'), cod=('Código INFOBRAS', 'first'))
+    m = m.join(g, on='cui')
+    r = m[(m.rec == True) & ((m.costo_obra >= 0.8 * m.costo) | (m.av >= 95))]
+    pd.DataFrame({'cui': r.cui, 'fecha_recepcion': r.fecha.dt.strftime('%Y-%m-%d'), 'codigo_infobras': r.cod}).drop_duplicates('cui').to_csv(OUT + 'recibida.csv', index=False)
+    print('recibidas', len(r), '| obras InfObras', len(o))

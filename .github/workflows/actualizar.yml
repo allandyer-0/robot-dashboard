@@ -23,16 +23,16 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Descargar MEF e InfObras
-        run: python robot/descargar.py entrada
+        run: python -u robot/descargar.py entrada
 
       - name: Procesar
         run: |
           echo "CORTE=$(cat entrada/MEF_FECHA.txt)" >> "$GITHUB_ENV"
-          echo "INFOBRAS=$(cat entrada/INFOBRAS_FECHA.txt)" >> "$GITHUB_ENV"
-          python robot/racionalizar.py entrada datos/pobreza2018.rda salida "$(cat entrada/MEF_FECHA.txt)"
-          python robot/tablas.py entrada salida
+          echo "INFOBRAS=$(cat entrada/INFOBRAS_FECHA.txt 2>/dev/null || echo -)" >> "$GITHUB_ENV"
+          python -u robot/racionalizar.py entrada datos/pobreza2018.rda salida "$(cat entrada/MEF_FECHA.txt)"
+          python -u robot/tablas.py entrada salida
 
       - name: Cargar en Supabase
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: python robot/cargar.py salida "$CORTE" "$INFOBRAS"
+        run: python -u robot/cargar.py salida "$CORTE" "$INFOBRAS"

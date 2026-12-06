@@ -87,6 +87,11 @@ def filas(nombre):
         return sum(1 for _ in f) - 1  # aproximado (textos con saltos de línea cuentan de más), solo para el control
 
 
+# Si InfObras no respondió hoy, no se tocan las obras recibidas (quedan las de la última carga)
+CON_INFOBRAS = os.path.exists(OUT + 'recibida.csv')
+if not CON_INFOBRAS:
+    del CARGAS['recibida']
+    PASAR = PASAR[:PASAR.index('truncate public.obra_recibida;')]
 cuentas = {k: filas(k) for k in CARGAS}
 print('filas:', cuentas)
 malos = [k for k in CARGAS if cuentas[k] < MINIMO[k]]
@@ -109,12 +114,12 @@ with psycopg.connect(URL, autocommit=False, connect_timeout=60) as cx:
                     cp.write(b)
             print(f'  copiado {k}')
         cur.execute(PASAR)
-        cur.execute(FECHAS, {'corte': CORTE, 'infobras': INFOBRAS,
-                            'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas['recibida']} obras recibidas"})
+        cur.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(infobras)s, 'DD-MM-YYYY'), now(), %(inf)s)", '').replace('%(mef)s),', '%(mef)s)'),
+                    {'corte': CORTE, 'infobras': INFOBRAS, 'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas.get('recibida', 0)} obras recibidas"})
     cx.commit()
     with cx.cursor() as cur:
         cx.autocommit = True
         for t in ('racionalizar_obra', 'obra_fechas', 'obra_geo', 'obra_desactivada', 'obra_extra', 'obra_detalle', 'obra_recibida'):
             try: cur.execute(f'analyze public.{t}')
             except Exception as e: print(f'  (sin permiso para analizar {t}; Supabase lo hará solo en unos minutos)')
-print(f'Listo: datos del MEF al {CORTE} e InfObras al {INFOBRAS} cargados en {time.time() - t0:.0f} s')
+print(f'Listo: datos del MEF al {CORTE}' + (f' e InfObras al {INFOBRAS}' if CON_INFOBRAS else ' (InfObras sin cambios)') + f' cargados en {time.time() - t0:.0f} s')
