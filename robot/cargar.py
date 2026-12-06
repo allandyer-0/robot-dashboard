@@ -1,4 +1,4 @@
-"""Carga las tablas procesadas en Supabase (Postgres) en UNA transacción: si algo falla, quedan los datos de ayer.
+"""Carga las tablas procesadas en Supabase (Postgres), una transacción por tabla: si una falla, esa tabla queda con los datos de ayer.
 Solo reemplaza datos del MEF e InfObras: priorizaciones, pedidos e historial NO se tocan.
 Uso: SUPABASE_DB_URL=postgresql://... python robot/cargar.py <carpeta_salida> <fecha_corte> <fecha_infobras>
 """
@@ -100,28 +100,66 @@ malos = [k for k in CARGAS if cuentas[k] < MINIMO[k]]
 if malos:
     raise SystemExit(f'Datos incompletos en {malos}: no se carga nada (el dashboard sigue con los datos anteriores).')
 
-t0 = time.time()
-with psycopg.connect(URL, autocommit=False, connect_timeout=60) as cx:
+# Cada tabla se carga en su propia transacción (menos memoria y disco en Supabase a la vez);
+# si una falla, esa tabla queda con los datos de ayer y se reintenta una vez con conexión nueva.
+BLOQUES = {}
+for trozo in PASAR.split('truncate public.')[1:]:
+    tabla = trozo.split(';', 1)[0].strip()
+    BLOQUES[tabla] = 'truncate public.' + trozo
+DESTINO = {'racionalizar': 'racionalizar_obra', 'fechas': 'obra_fechas', 'geo': 'obra_geo', 'desactivada': 'obra_desactivada',
+           'extra': 'obra_extra', 'detalle': 'obra_detalle', 'recibida': 'obra_recibida'}
+
+
+def conectar():
+    cx = psycopg.connect(URL, autocommit=False, connect_timeout=60)
+    cx.execute("set statement_timeout = '30min'")
+    return cx
+
+
+def cargar_tabla(cx, k, cols):
     with cx.cursor() as cur:
-        cur.execute("set statement_timeout = '30min'")
-        # Control: el universo nuevo no puede caer más de 20 % frente al actual
-        cur.execute('select count(*) from public.racionalizar_obra')
-        actual = cur.fetchone()[0]
-        if actual and cuentas['racionalizar'] < 0.8 * actual:
-            raise SystemExit(f'El MEF trae {cuentas["racionalizar"]} obras activas y hoy hay {actual}: caída sospechosa, no se carga.')
-        for k, cols in CARGAS.items():
-            cur.execute(f'create temp table carga_{k} ({", ".join(c.strip() + " text" for c in cols.split(","))}) on commit drop')
-            with cur.copy(f'copy carga_{k} ({cols}) from stdin with (format csv, header true)') as cp, open(OUT + k + '.csv', 'rb') as f:
-                while b := f.read(1 << 20):
-                    cp.write(b)
-            print(f'  copiado {k}')
-        cur.execute(PASAR)
-        cur.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(infobras)s, 'DD-MM-YYYY'), now(), %(inf)s)", '').replace('%(mef)s),', '%(mef)s)'),
-                    {'corte': CORTE, 'infobras': INFOBRAS, 'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas.get('recibida', 0)} obras recibidas"})
+        cur.execute(f'create temp table carga_{k} ({", ".join(c.strip() + " text" for c in cols.split(","))}) on commit drop')
+        with cur.copy(f'copy carga_{k} ({cols}) from stdin with (format csv, header true)') as cp, open(OUT + k + '.csv', 'rb') as f:
+            while b := f.read(1 << 20):
+                cp.write(b)
+        cur.execute(BLOQUES[DESTINO[k]])
     cx.commit()
-    with cx.cursor() as cur:
+
+
+t0 = time.time()
+cx = conectar()
+# Control: el universo nuevo no puede caer más de 20 % frente al actual
+actual = cx.execute('select count(*) from public.racionalizar_obra').fetchone()[0]
+cx.commit()
+if actual and cuentas['racionalizar'] < 0.8 * actual:
+    raise SystemExit(f'El MEF trae {cuentas["racionalizar"]} obras activas y hoy hay {actual}: caída sospechosa, no se carga.')
+fallas = []
+for k, cols in CARGAS.items():
+    t1 = time.time()
+    for intento in (1, 2):
+        try:
+            cargar_tabla(cx, k, cols)
+            print(f'  ✓ {DESTINO[k]} ({time.time() - t1:.0f} s)')
+            break
+        except psycopg.OperationalError as e:
+            print(f'  ✗ {DESTINO[k]} intento {intento}: {str(e)[:200]}')
+            try: cx.close()
+            except Exception: pass
+            time.sleep(20)
+            cx = conectar()
+    else:
+        fallas.append(DESTINO[k])
+    try:
         cx.autocommit = True
-        for t in ('racionalizar_obra', 'obra_fechas', 'obra_geo', 'obra_desactivada', 'obra_extra', 'obra_detalle', 'obra_recibida'):
-            try: cur.execute(f'analyze public.{t}')
-            except Exception as e: print(f'  (sin permiso para analizar {t}; Supabase lo hará solo en unos minutos)')
+        cx.execute(f'analyze public.{DESTINO[k]}')
+    except Exception:
+        pass
+    finally:
+        cx.autocommit = False
+if fallas:
+    raise SystemExit(f'No se pudieron cargar: {fallas} (esas tablas siguen con los datos anteriores).')
+cx.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(infobras)s, 'DD-MM-YYYY'), now(), %(inf)s)", '').replace('%(mef)s),', '%(mef)s)'),
+           {'corte': CORTE, 'infobras': INFOBRAS, 'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas.get('recibida', 0)} obras recibidas"})
+cx.commit()
+cx.close()
 print(f'Listo: datos del MEF al {CORTE}' + (f' e InfObras al {INFOBRAS}' if CON_INFOBRAS else ' (InfObras sin cambios)') + f' cargados en {time.time() - t0:.0f} s')
