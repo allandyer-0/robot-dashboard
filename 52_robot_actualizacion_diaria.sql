@@ -36,5 +36,10 @@ grant select, insert, update on public.datos_actualizacion to robot_carga;
 do $$ begin
   execute 'grant maintain on public.racionalizar_obra, public.obra_fechas, public.obra_geo, public.obra_desactivada, public.obra_extra, public.obra_detalle, public.obra_recibida to robot_carga';
 exception when others then null; end $$;
--- RLS: el robot debe poder escribir en estas tablas
-alter role robot_carga bypassrls;
+-- RLS: permiso de escritura solo para el robot en estas tablas
+do $$ declare t text; begin
+  foreach t in array array['racionalizar_obra','obra_fechas','obra_geo','obra_desactivada','obra_extra','obra_detalle','obra_recibida','datos_actualizacion'] loop
+    execute format('drop policy if exists robot_carga_todo on public.%I', t);
+    execute format('create policy robot_carga_todo on public.%I for all to robot_carga using (true) with check (true)', t);
+  end loop;
+end $$;
