@@ -96,4 +96,3 @@ if __name__ == '__main__':
         print('\n✗', e)
     except Exception as e:
         print('\n✗ Error:', e)
-    input('\nPresione Enter para cerrar…')
