@@ -1,8 +1,8 @@
-"""Carga las tablas procesadas en Supabase (Postgres), una transacción por tabla: si una falla, esa tabla queda con los datos de ayer.
+"""Carga las tablas procesadas en Supabase (Postgres), una transacción por tabla y solo las filas que cambiaron.
 Solo reemplaza datos del MEF e InfObras: priorizaciones, pedidos e historial NO se tocan.
 Uso: SUPABASE_DB_URL=postgresql://... python robot/cargar.py <carpeta_salida> <fecha_corte> <fecha_infobras>
 """
-import os, sys, time, psycopg
+import os, re, sys, time, psycopg
 
 OUT, CORTE, INFOBRAS = sys.argv[1].rstrip('/') + '/', sys.argv[2], sys.argv[3]
 URL = os.environ.get('SUPABASE_DB_URL', '').strip()
@@ -100,12 +100,17 @@ malos = [k for k in CARGAS if cuentas[k] < MINIMO[k]]
 if malos:
     raise SystemExit(f'Datos incompletos en {malos}: no se carga nada (el dashboard sigue con los datos anteriores).')
 
-# Cada tabla se carga en su propia transacción (menos memoria y disco en Supabase a la vez);
-# si una falla, esa tabla queda con los datos de ayer y se reintenta una vez con conexión nueva.
-BLOQUES = {}
+# Cada tabla se carga en su propia transacción y SOLO se escriben las filas que cambiaron
+# (upsert + borrar las que ya no están). Así Supabase casi no gasta disco: las tablas de carga
+# son temporales (no generan WAL) y un día normal cambian pocas miles de obras.
+BLOQUES, COLUMNAS = {}, {}
 for trozo in PASAR.split('truncate public.')[1:]:
     tabla = trozo.split(';', 1)[0].strip()
-    BLOQUES[tabla] = 'truncate public.' + trozo
+    cuerpo = trozo.split(';', 1)[1]
+    cuerpo = cuerpo.replace(f'insert into public.{tabla}', f'insert into nuevo_{tabla}', 1)
+    m = re.search(rf'insert into nuevo_{tabla} \(([^)]*)\)', cuerpo)
+    COLUMNAS[tabla] = [x.strip() for x in m.group(1).split(',')] if m else None  # None = todas las columnas
+    BLOQUES[tabla] = f'create temp table nuevo_{tabla} on commit drop as select * from public.{tabla} limit 0; create unique index on nuevo_{tabla} (cui);' + cuerpo
 DESTINO = {'racionalizar': 'racionalizar_obra', 'fechas': 'obra_fechas', 'geo': 'obra_geo', 'desactivada': 'obra_desactivada',
            'extra': 'obra_extra', 'detalle': 'obra_detalle', 'recibida': 'obra_recibida'}
 
@@ -117,17 +122,35 @@ def conectar():
 
 
 def cargar_tabla(cx, k, cols):
+    t = DESTINO[k]
     with cx.cursor() as cur:
         cur.execute(f'create temp table carga_{k} ({", ".join(c.strip() + " text" for c in cols.split(","))}) on commit drop')
         with cur.copy(f'copy carga_{k} ({cols}) from stdin with (format csv, header true)') as cp, open(OUT + k + '.csv', 'rb') as f:
             while b := f.read(1 << 20):
                 cp.write(b)
-        cur.execute(BLOQUES[DESTINO[k]])
+        cur.execute(BLOQUES[t])
+        cur.execute("select column_name from information_schema.columns where table_schema = 'public' and table_name = %s and column_name <> 'cui' "
+                    "and is_generated = 'NEVER' order by ordinal_position", (t,))
+        c = [f'"{r[0]}"' for r in cur.fetchall() if COLUMNAS[t] is None or r[0] in COLUMNAS[t]]
+        todas = ', '.join(['cui'] + c)
+        cur.execute(f'insert into public.{t} ({todas}) select {todas} from nuevo_{t} on conflict (cui) do update set ({", ".join(c)}) = row({", ".join("excluded." + x for x in c)}) '
+                    f'where ({", ".join(f"public.{t}." + x for x in c)}) is distinct from ({", ".join("excluded." + x for x in c)})')
+        cambiadas = cur.rowcount
+        cur.execute(f'delete from public.{t} x where not exists (select 1 from nuevo_{t} n where n.cui = x.cui)')
+        borradas = cur.rowcount
     cx.commit()
+    return cambiadas, borradas
 
 
 t0 = time.time()
 cx = conectar()
+# Estado de la base (para el registro)
+ro = cx.execute('show default_transaction_read_only').fetchone()[0]
+mb = cx.execute('select pg_database_size(current_database()) / 1e6').fetchone()[0]
+print(f'Base: {mb:.0f} MB · solo lectura: {ro}')
+cx.commit()
+if ro == 'on':
+    raise SystemExit('Supabase está en modo solo lectura (disco casi lleno). Se reintenta mañana; no se cargó nada.')
 # Control: el universo nuevo no puede caer más de 20 % frente al actual
 actual = cx.execute('select count(*) from public.racionalizar_obra').fetchone()[0]
 cx.commit()
@@ -138,8 +161,8 @@ for k, cols in CARGAS.items():
     t1 = time.time()
     for intento in (1, 2):
         try:
-            cargar_tabla(cx, k, cols)
-            print(f'  ✓ {DESTINO[k]} ({time.time() - t1:.0f} s)')
+            cambiadas, borradas = cargar_tabla(cx, k, cols)
+            print(f'  ✓ {DESTINO[k]}: {cambiadas} nuevas o cambiadas, {borradas} retiradas ({time.time() - t1:.0f} s)')
             break
         except psycopg.OperationalError as e:
             print(f'  ✗ {DESTINO[k]} intento {intento}: {str(e)[:200]}')

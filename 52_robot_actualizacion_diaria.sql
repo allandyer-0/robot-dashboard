@@ -31,7 +31,7 @@ do $$ declare c text := (select clave from clave_robot); begin
   end if;
 end $$;
 grant usage on schema public to robot_carga;
-grant select, insert, truncate on public.racionalizar_obra, public.obra_fechas, public.obra_geo, public.obra_desactivada,
+grant select, insert, update, delete, truncate on public.racionalizar_obra, public.obra_fechas, public.obra_geo, public.obra_desactivada,
   public.obra_extra, public.obra_detalle, public.obra_recibida to robot_carga;
 grant select, insert, update on public.datos_actualizacion to robot_carga;
 -- Permiso para recalcular estadísticas (evita que la base se ponga lenta). Si su versión no lo admite, no pasa nada.
