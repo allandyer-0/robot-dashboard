@@ -34,6 +34,12 @@ grant usage on schema public to robot_carga;
 grant select, insert, update, delete, truncate on public.racionalizar_obra, public.obra_fechas, public.obra_geo, public.obra_desactivada,
   public.obra_extra, public.obra_detalle, public.obra_recibida to robot_carga;
 grant select, insert, update on public.datos_actualizacion to robot_carga;
+-- Solo puede VER el CUI de las obras priorizadas (para no retirarlas nunca), nada más de esas tablas
+grant select (cui) on public.priorizacion_libre, public.pedido to robot_carga;
+drop policy if exists robot_carga_ver_cui on public.priorizacion_libre;
+create policy robot_carga_ver_cui on public.priorizacion_libre for select to robot_carga using (true);
+drop policy if exists robot_carga_ver_cui on public.pedido;
+create policy robot_carga_ver_cui on public.pedido for select to robot_carga using (true);
 -- Permiso para recalcular estadísticas (evita que la base se ponga lenta). Si su versión no lo admite, no pasa nada.
 do $$ begin
   execute 'grant maintain on public.racionalizar_obra, public.obra_fechas, public.obra_geo, public.obra_desactivada, public.obra_extra, public.obra_detalle, public.obra_recibida to robot_carga';

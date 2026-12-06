@@ -136,7 +136,14 @@ def cargar_tabla(cx, k, cols):
         cur.execute(f'insert into public.{t} ({todas}) select {todas} from nuevo_{t} on conflict (cui) do update set ({", ".join(c)}) = row({", ".join("excluded." + x for x in c)}) '
                     f'where ({", ".join(f"public.{t}." + x for x in c)}) is distinct from ({", ".join("excluded." + x for x in c)})')
         cambiadas = cur.rowcount
-        cur.execute(f'delete from public.{t} x where not exists (select 1 from nuevo_{t} n where n.cui = x.cui)')
+        # Las obras priorizadas (por la Presidenta, la base nacional o la Búsqueda libre) NUNCA se retiran:
+        # si culminan y salen de la lista de activas del MEF, se quedan con sus últimos datos.
+        if not BORRAR:
+            cx.commit()
+            return cambiadas, 0
+        cur.execute(f'delete from public.{t} x where not exists (select 1 from nuevo_{t} n where n.cui = x.cui) '
+                    'and x.cui not in (select cui from public.priorizacion_libre where cui is not null '
+                    'union select cui::text from public.pedido where cui is not null)')
         borradas = cur.rowcount
     cx.commit()
     return cambiadas, borradas
@@ -149,6 +156,14 @@ ro = cx.execute('show default_transaction_read_only').fetchone()[0]
 mb = cx.execute('select pg_database_size(current_database()) / 1e6').fetchone()[0]
 print(f'Base: {mb:.0f} MB · solo lectura: {ro}')
 cx.commit()
+# Seguridad: si el robot no logra ver los CUI de las obras priorizadas (permiso faltante), no retira ninguna obra
+try:
+    BORRAR = cx.execute('select count(*) from public.pedido where cui is not null').fetchone()[0] > 0
+except Exception:
+    cx.rollback(); BORRAR = False
+cx.commit()
+if not BORRAR:
+    print('  ⚠ No se ven las obras priorizadas (falta correr el SQL 52 completo): hoy solo se agregan y actualizan obras, no se retira ninguna')
 if ro == 'on':
     raise SystemExit('Supabase está en modo solo lectura (disco casi lleno). Se reintenta mañana; no se cargó nada.')
 # Control: el universo nuevo no puede caer más de 20 % frente al actual
