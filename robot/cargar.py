@@ -44,7 +44,11 @@ on conflict (cui) do nothing;
 truncate public.obra_fechas;
 insert into public.obra_fechas (cui, inicio, fin, fin_real, tipo)
 select cui, nullif(inicio, '')::date, nullif(fin, '')::date, coalesce(nullif(fin_real, '')::boolean, false), nullif(tipo, '')
-from carga_fechas where nullif(cui, '') is not null on conflict (cui) do nothing;
+from carga_fechas where nullif(cui, '') is not null
+  -- solo las obras que el dashboard usa: activas del MEF y obras de pedidos o priorizadas (ahorra espacio)
+  and (cui in (select r.cui from public.racionalizar_obra r) or cui in (select p.cui::text from public.pedido p where p.cui is not null)
+       or cui in (select l.cui from public.priorizacion_libre l))
+on conflict (cui) do nothing;
 
 truncate public.obra_geo;
 insert into public.obra_geo (cui, lat, lon)
@@ -53,7 +57,10 @@ where nullif(cui, '') is not null and nullif(lat, '') is not null and nullif(lon
 
 truncate public.obra_desactivada;
 insert into public.obra_desactivada (cui, estado)
-select cui, estado from carga_desactivada where nullif(cui, '') is not null and estado in ('temporal', 'permanente') on conflict (cui) do nothing;
+select cui, estado from carga_desactivada where nullif(cui, '') is not null and estado in ('temporal', 'permanente')
+  -- el dashboard solo consulta las desactivadas que están entre los pedidos (fn_desactivadas)
+  and cui in (select p.cui::text from public.pedido p where p.cui is not null)
+on conflict (cui) do nothing;
 
 truncate public.obra_extra;
 insert into public.obra_extra (cui, etapa, uep, saldo, modalidad, cierre)
