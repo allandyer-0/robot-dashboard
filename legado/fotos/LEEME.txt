@@ -1,0 +1,3 @@
+Suba aquí las fotos de los ministros (JPG o PNG, cualquier tamaño).
+El robot las recorta en círculo y las achica a 240 x 240 px (unos 15 KB) antes de publicarlas.
+Luego escriba el nombre del archivo en la columna "foto" de legado/responsables.csv (por ejemplo: ministro-educacion.jpg).

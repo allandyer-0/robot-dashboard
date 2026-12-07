@@ -56,7 +56,32 @@ with open(indicadores, encoding='utf-8-sig', newline='') as fh:
         except ValueError:
             avisos.append(f'Fila {i} ({k}): el valor o la meta no es un número; se deja el dato anterior.')
 
-json.dump({'corte': corte, 'desde': DESDE, 'valores': valores, 'avisos': avisos}, open(os.path.join(salida, 'legado.json'), 'w'), ensure_ascii=False)
+# ---------- 3. Ministros responsables de cada eje (legado/responsables.csv + legado/fotos/)
+# Las fotos se achican a 240 x 240 px (recorte cuadrado centrado) para que pesen poco.
+base = os.path.dirname(indicadores)
+responsables = {}
+ruta_r = os.path.join(base, 'responsables.csv')
+if os.path.exists(ruta_r):
+    from PIL import Image, ImageOps
+    os.makedirs(os.path.join(salida, 'fotos'), exist_ok=True)
+    with open(ruta_r, encoding='utf-8-sig', newline='') as fh:
+        for i, r in enumerate(csv.DictReader(fh), start=2):
+            eje, nombre = (r.get('eje') or '').strip(), (r.get('nombre') or '').strip()
+            if not eje or not nombre: continue  # sin nombre todavía: no se muestra
+            x = {'nombre': nombre, 'cargo': (r.get('cargo') or '').strip(), 'foto': None}
+            f = (r.get('foto') or '').strip()
+            if f:
+                try:
+                    im = ImageOps.exif_transpose(Image.open(os.path.join(base, 'fotos', f))).convert('RGB')
+                    im = ImageOps.fit(im, (240, 240), centering=(0.5, 0.35))
+                    nom = os.path.splitext(os.path.basename(f))[0] + '.jpg'
+                    im.save(os.path.join(salida, 'fotos', nom), 'JPEG', quality=82, optimize=True)
+                    x['foto'] = 'fotos/' + nom
+                except Exception as e:
+                    avisos.append(f'responsables.csv fila {i}: no se pudo leer la foto {f} ({e}).')
+            responsables.setdefault(eje, []).append(x)
+
+json.dump({'corte': corte, 'desde': DESDE, 'valores': valores, 'responsables': responsables, 'avisos': avisos}, open(os.path.join(salida, 'legado.json'), 'w'), ensure_ascii=False)
 json.dump(obras, open(os.path.join(salida, 'legado_obras.json'), 'w'), ensure_ascii=False)
 print('Metas de Legado:', {k: v['valor'] for k, v in valores.items()})
 for a in avisos: print('AVISO', a)

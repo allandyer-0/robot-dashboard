@@ -31,6 +31,11 @@ Solo reemplaza datos públicos del MEF e InfObras. **Nunca toca priorizaciones, 
   3. **Commit changes**. En unos minutos el robot vuelve a publicar y el dashboard muestra la cifra nueva.
 - Use punto para decimales (`34.9`) y no borre la columna `id`.
 
+**Ministros responsables (foto al lado del título de cada eje):**
+1. **Add file → Upload files** dentro de `legado/fotos/` y suba la foto (JPG o PNG, cualquier tamaño: el robot la achica a 240 × 240 px).
+2. Edite `legado/responsables.csv`: escriba el `nombre` y el nombre del archivo en `foto` (por ejemplo `ministro-educacion.jpg`). Un eje puede tener varias filas (varios ministros).
+3. Filas sin nombre no se muestran. Para quitar a alguien, borre su fila.
+
 ## Seguimiento
 
 - **Actions** muestra cada corrida: verde = cargó, rojo = falló (GitHub le avisa por correo).
@@ -50,6 +55,7 @@ Solo reemplaza datos públicos del MEF e InfObras. **Nunca toca priorizaciones, 
 | `robot/racionalizar.py` | Obras activas, señales e indicadores |
 | `robot/tablas.py` | Fechas, ubicación, datos extra, ficha técnica, desactivadas y recibidas |
 | `robot/legado.py` | Metas de Legado: cuenta las obras del MEF y publica las cifras del INEI |
+| `legado/responsables.csv`, `legado/fotos/` | Ministros responsables de cada eje (nombre, cargo, foto) |
 | `legado/indicadores.csv` | Cifras del INEI y otras encuestas (se editan a mano, una vez al año) |
 | `robot/cargar.py` | Carga todo en Supabase (una transacción) |
 | `datos/pobreza2018.rda` | Pobreza monetaria por distrito (INEI 2018) |

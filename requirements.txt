@@ -3,3 +3,4 @@ numpy
 pyreadr
 openpyxl
 psycopg[binary]>=3.1
+Pillow
