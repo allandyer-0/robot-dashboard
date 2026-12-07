@@ -1,6 +1,4 @@
 id,anio,valor,fuente
-pobreza,2014,22.7,INEI – ENAHO
-pobreza,2015,21.8,INEI – ENAHO
 pobreza,2016,20.7,INEI – ENAHO
 pobreza,2017,21.7,INEI – ENAHO
 pobreza,2018,20.5,INEI – ENAHO
@@ -20,7 +18,6 @@ pobreza_extrema,2022,5.0,INEI – ENAHO
 pobreza_extrema,2023,5.7,INEI – ENAHO
 pobreza_extrema,2024,5.5,INEI – ENAHO
 pobreza_extrema,2025,4.7,INEI – ENAHO
-pbi,2015,3.3,BCRP – BCRPData
 pbi,2016,4.0,BCRP – BCRPData
 pbi,2017,2.5,BCRP – BCRPData
 pbi,2018,4.0,BCRP – BCRPData
@@ -34,17 +31,27 @@ pbi,2025,3.4,BCRP – BCRPData
 anemia,2019,31.4,INEI – ENDES (criterio OMS 2024)
 anemia,2024,35.3,INEI – ENDES (criterio OMS 2024)
 anemia,2025,34.9,INEI – ENDES (criterio OMS 2024)
+hierro,2018,31.3,INEI – ENDES
+hierro,2019,34.5,INEI – ENDES
+hierro,2020,29.7,INEI – ENDES
+hierro,2021,36.2,INEI – ENDES
+hierro,2022,33.4,INEI – ENDES
 hierro,2023,32.0,INEI – ENDES
 hierro,2024,33.8,INEI – ENDES
 hierro,2025,35.8,INEI – ENDES
 vacunas,2022,55.9,INEI – ENDES
 vacunas,2023,62.1,INEI – ENDES
 vacunas,2025,65.8,INEI – ENDES
-empleo_informal,2022,74.0,INEI – EPEN
+empleo_informal,2020,75.3,INEI – ENAHO
+empleo_informal,2021,76.8,INEI – ENAHO
+empleo_informal,2022,75.7,INEI – ENAHO
 empleo_informal,2024,70.9,INEI – EPEN
 empleo_informal,2025,69.8,INEI – EPEN (abr. 2025 – mar. 2026)
+lectura,2022,30.0,MINEDU – ENLA
+lectura,2023,33.0,MINEDU – ENLA
 lectura,2024,32.8,MINEDU – ENLA
 lectura,2025,32.7,MINEDU – ENLA
 matematica,2019,34.0,MINEDU – ECE
+matematica,2022,23.3,MINEDU – ENLA
 matematica,2023,22.5,MINEDU – ENLA
 matematica,2025,30.0,MINEDU – ENLA
