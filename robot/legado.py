@@ -81,7 +81,21 @@ if os.path.exists(ruta_r):
                     avisos.append(f'responsables.csv fila {i}: no se pudo leer la foto {f} ({e}).')
             responsables.setdefault(eje, []).append(x)
 
-json.dump({'corte': corte, 'desde': DESDE, 'valores': valores, 'responsables': responsables, 'avisos': avisos}, open(os.path.join(salida, 'legado.json'), 'w'), ensure_ascii=False)
+# ---------- 4. Series históricas para el gráfico de línea (legado/series.csv: id, anio, valor, fuente)
+series = {}
+ruta_s = os.path.join(base, 'series.csv')
+if os.path.exists(ruta_s):
+    with open(ruta_s, encoding='utf-8-sig', newline='') as fh:
+        for i, r in enumerate(csv.DictReader(fh), start=2):
+            k = (r.get('id') or '').strip()
+            if not k: continue
+            try:
+                series.setdefault(k, []).append({'x': (r.get('anio') or '').strip(), 'v': float((r.get('valor') or '').replace(',', '')), 'f': (r.get('fuente') or '').strip()})
+            except ValueError:
+                avisos.append(f'series.csv fila {i} ({k}): el valor no es un número.')
+    for k in series: series[k].sort(key=lambda p: p['x'])
+
+json.dump({'corte': corte, 'desde': DESDE, 'valores': valores, 'responsables': responsables, 'series': series, 'avisos': avisos}, open(os.path.join(salida, 'legado.json'), 'w'), ensure_ascii=False)
 json.dump(obras, open(os.path.join(salida, 'legado_obras.json'), 'w'), ensure_ascii=False)
 print('Metas de Legado:', {k: v['valor'] for k, v in valores.items()})
 for a in avisos: print('AVISO', a)

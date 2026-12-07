@@ -1,0 +1,50 @@
+id,anio,valor,fuente
+pobreza,2014,22.7,INEI – ENAHO
+pobreza,2015,21.8,INEI – ENAHO
+pobreza,2016,20.7,INEI – ENAHO
+pobreza,2017,21.7,INEI – ENAHO
+pobreza,2018,20.5,INEI – ENAHO
+pobreza,2019,20.2,INEI – ENAHO
+pobreza,2020,30.1,INEI – ENAHO
+pobreza,2021,25.9,INEI – ENAHO
+pobreza,2022,27.5,INEI – ENAHO
+pobreza,2023,29.0,INEI – ENAHO
+pobreza,2024,27.6,INEI – ENAHO
+pobreza,2025,25.7,INEI – ENAHO
+pobreza_extrema,2017,3.8,INEI – ENAHO
+pobreza_extrema,2018,2.8,INEI – ENAHO
+pobreza_extrema,2019,2.9,INEI – ENAHO
+pobreza_extrema,2020,5.1,INEI – ENAHO
+pobreza_extrema,2021,4.1,INEI – ENAHO
+pobreza_extrema,2022,5.0,INEI – ENAHO
+pobreza_extrema,2023,5.7,INEI – ENAHO
+pobreza_extrema,2024,5.5,INEI – ENAHO
+pobreza_extrema,2025,4.7,INEI – ENAHO
+pbi,2015,3.3,BCRP – BCRPData
+pbi,2016,4.0,BCRP – BCRPData
+pbi,2017,2.5,BCRP – BCRPData
+pbi,2018,4.0,BCRP – BCRPData
+pbi,2019,2.2,BCRP – BCRPData
+pbi,2020,-10.9,BCRP – BCRPData
+pbi,2021,13.4,BCRP – BCRPData
+pbi,2022,2.8,BCRP – BCRPData
+pbi,2023,-0.4,BCRP – BCRPData
+pbi,2024,3.5,BCRP – BCRPData
+pbi,2025,3.4,BCRP – BCRPData
+anemia,2019,31.4,INEI – ENDES (criterio OMS 2024)
+anemia,2024,35.3,INEI – ENDES (criterio OMS 2024)
+anemia,2025,34.9,INEI – ENDES (criterio OMS 2024)
+hierro,2023,32.0,INEI – ENDES
+hierro,2024,33.8,INEI – ENDES
+hierro,2025,35.8,INEI – ENDES
+vacunas,2022,55.9,INEI – ENDES
+vacunas,2023,62.1,INEI – ENDES
+vacunas,2025,65.8,INEI – ENDES
+empleo_informal,2022,74.0,INEI – EPEN
+empleo_informal,2024,70.9,INEI – EPEN
+empleo_informal,2025,69.8,INEI – EPEN (abr. 2025 – mar. 2026)
+lectura,2024,32.8,MINEDU – ENLA
+lectura,2025,32.7,MINEDU – ENLA
+matematica,2019,34.0,MINEDU – ECE
+matematica,2023,22.5,MINEDU – ENLA
+matematica,2025,30.0,MINEDU – ENLA
