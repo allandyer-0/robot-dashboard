@@ -137,7 +137,8 @@ def cargar_tabla(cx, k, cols):
     with cx.cursor() as cur:
         cur.execute("select column_name from information_schema.columns where table_schema = 'public' and table_name = %s and column_name <> 'cui' "
                     "and is_generated = 'NEVER' order by ordinal_position", (t,))
-        c = [f'"{r[0]}"' for r in cur.fetchall() if COLUMNAS[t] is None or r[0] in COLUMNAS[t]]
+        # fecha_corte cambia todos los días en todas las filas: no se compara ni se reescribe (la fecha va en datos_actualizacion)
+        c = [f'"{r[0]}"' for r in cur.fetchall() if (COLUMNAS[t] is None or r[0] in COLUMNAS[t]) and r[0] != 'fecha_corte']
         cur.execute(f'drop table if exists quedan_{k}; create temp table quedan_{k} (cui text primary key)')  # CUIs que siguen (dura toda la sesión)
     cx.commit()
     todas = ', '.join(['cui'] + c)
