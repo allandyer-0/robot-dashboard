@@ -1,13 +1,17 @@
 """Ficha técnica del MEF por obra → archivos JSON publicados en GitHub (rama "fichas"), fuera de Supabase.
 El dashboard lee solo el archivo de la obra que se abre: fichas/<3 últimos dígitos del CUI>.json (~150 obras por archivo).
-Uso: python robot/fichas.py salida/detalle.csv salida/fichas
+Uso: python robot/fichas.py salida/detalle.csv salida/fichas [salida/extra.csv]
 """
 import json, os, sys, pandas as pd
 
 ORIGEN, DESTINO = sys.argv[1], sys.argv[2]
 os.makedirs(DESTINO, exist_ok=True)
 d = pd.read_csv(ORIGEN, dtype=str, keep_default_na=False)
-NUM = ['monto_viable', 'monto_et', 'avance_ejecucion', 'dev_anterior', 'dev_anio', 'pia', 'pim', 'certificado', 'comprometido', 'ctrl_concurrente', 'laudo', 'fianza']
+# Ejecutora, saldo por ejecutar y modalidad también viven aquí (no en Supabase)
+if len(sys.argv) > 3:
+    x = pd.read_csv(sys.argv[3], dtype=str, keep_default_na=False, usecols=['cui', 'uep', 'saldo', 'modalidad']).drop_duplicates('cui')
+    d = d.merge(x, on='cui', how='left').fillna('')
+NUM = ['saldo', 'monto_viable', 'monto_et', 'avance_ejecucion', 'dev_anterior', 'dev_anio', 'pia', 'pim', 'certificado', 'comprometido', 'ctrl_concurrente', 'laudo', 'fianza']
 SINO = ['expediente_tecnico', 'tiene_f9', 'tiene_f12b', 'ioarr_emergencia']
 QUITAR = {'pmi', 'anio_proceso'}
 grupos = {}

@@ -62,7 +62,7 @@ on conflict (cui) do nothing;
 
 truncate public.obra_extra;
 insert into public.obra_extra (cui, etapa, uep, saldo, modalidad, cierre)
-select cui, nullif(etapa, ''), nullif(uep, ''), nullif(saldo, '')::numeric, nullif(modalidad, ''), coalesce(nullif(cierre, '')::boolean, false)
+select cui, nullif(etapa, ''), null, null::numeric, null, coalesce(nullif(cierre, '')::boolean, false)  -- ejecutora, saldo y modalidad van en las fichas de GitHub
 from carga_extra where nullif(cui, '') is not null on conflict (cui) do nothing;
 
 truncate public.obra_recibida;
