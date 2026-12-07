@@ -7,6 +7,9 @@ on:
 
 concurrency: actualizar     # nunca dos cargas a la vez
 
+permissions:
+  contents: write           # para publicar las fichas técnicas en la rama "fichas"
+
 jobs:
   actualizar:
     runs-on: ubuntu-latest
@@ -31,8 +34,20 @@ jobs:
           echo "INFOBRAS=$(cat entrada/INFOBRAS_FECHA.txt 2>/dev/null || echo -)" >> "$GITHUB_ENV"
           python -u robot/racionalizar.py entrada datos/pobreza2018.rda salida "$(cat entrada/MEF_FECHA.txt)"
           python -u robot/tablas.py entrada salida
+          python -u robot/fichas.py salida/detalle.csv salida/fichas
+
+      - name: Publicar fichas técnicas (rama "fichas", fuera de Supabase)
+        run: |
+          cd salida/fichas
+          git init -q -b fichas
+          git config user.name "robot-dashboard"
+          git config user.email "robot-dashboard@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Fichas técnicas MEF al $CORTE"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fichas
 
       - name: Cargar en Supabase
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -u robot/cargar.py salida "$CORTE" "$INFOBRAS"
+

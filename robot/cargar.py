@@ -19,13 +19,10 @@ CARGAS = {
     'geo': 'cui, lat, lon',
     'desactivada': 'cui, estado',
     'extra': 'cui, etapa, uep, saldo, modalidad, cierre',
-    'detalle': ('cui, alternativa, tipo_inversion, tipologia, programa, subprograma, uf, uei, monto_viable, fecha_viabilidad, expediente_tecnico, monto_et, '
-                'etapa_f8, tiene_f9, etapa_f9, tiene_f12b, avance_ejecucion, dev_anterior, dev_anio, pia, pim, certificado, comprometido, ctrl_concurrente, '
-                'laudo, fianza, pmi, fin_ejecucion, ult_declaracion, ioarr_emergencia, anio_proceso'),
     'recibida': 'cui, fecha_recepcion, codigo_infobras',
 }
 # Mínimos de seguridad: si un archivo viene incompleto, NO se carga nada
-MINIMO = {'racionalizar': 100000, 'fechas': 200000, 'geo': 80000, 'desactivada': 200000, 'extra': 100000, 'detalle': 100000, 'recibida': 5000}
+MINIMO = {'racionalizar': 100000, 'fechas': 200000, 'geo': 80000, 'desactivada': 200000, 'extra': 100000, 'recibida': 5000}
 
 PASAR = """
 truncate public.racionalizar_obra;
@@ -67,17 +64,6 @@ truncate public.obra_extra;
 insert into public.obra_extra (cui, etapa, uep, saldo, modalidad, cierre)
 select cui, nullif(etapa, ''), nullif(uep, ''), nullif(saldo, '')::numeric, nullif(modalidad, ''), coalesce(nullif(cierre, '')::boolean, false)
 from carga_extra where nullif(cui, '') is not null on conflict (cui) do nothing;
-
-truncate public.obra_detalle;
-insert into public.obra_detalle
-select distinct on (trim(cui)) trim(cui), nullif(alternativa, ''), nullif(tipo_inversion, ''), nullif(tipologia, ''), nullif(programa, ''), nullif(subprograma, ''),
-       nullif(uf, ''), nullif(uei, ''), nullif(monto_viable, '')::numeric, nullif(fecha_viabilidad, '')::date, expediente_tecnico = 'SI',
-       nullif(monto_et, '')::numeric, nullif(etapa_f8, ''), tiene_f9 = 'SI', nullif(etapa_f9, ''), tiene_f12b = 'SI',
-       nullif(avance_ejecucion, '')::numeric, nullif(dev_anterior, '')::numeric, nullif(dev_anio, '')::numeric, nullif(pia, '')::numeric,
-       nullif(pim, '')::numeric, nullif(certificado, '')::numeric, nullif(comprometido, '')::numeric, nullif(ctrl_concurrente, '')::numeric,
-       nullif(laudo, '')::numeric, nullif(fianza, '')::numeric, nullif(pmi, ''), nullif(fin_ejecucion, '')::date, nullif(ult_declaracion, '')::date,
-       ioarr_emergencia = 'SI', nullif(anio_proceso, '')::int
-from carga_detalle where coalesce(trim(cui), '') <> '';
 
 truncate public.obra_recibida;
 insert into public.obra_recibida (cui, fecha_recepcion, codigo_infobras)
@@ -185,6 +171,8 @@ except Exception:
 cx.commit()
 if not BORRAR:
     print('  ⚠ No se ven las obras priorizadas (falta correr el SQL 52 completo): hoy solo se agregan y actualizan obras, no se retira ninguna')
+if mb > 600:
+    raise SystemExit(f'La base pesa {mb:.0f} MB (el plan gratuito aguanta ~650 MB con el WAL fijo de 1 GB): no se carga para no llenar el disco.')
 if ro == 'on':
     raise SystemExit('Supabase está en modo solo lectura (disco casi lleno). Se reintenta mañana; no se cargó nada.')
 # Control: el universo nuevo no puede caer más de 20 % frente al actual
