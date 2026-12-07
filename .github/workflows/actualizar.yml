@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '17 11 * * *'   # todos los días, 6:17 a. m. hora de Lima
   workflow_dispatch:        # botón "Run workflow" para correrlo a mano
+  push:                     # al editar legado/indicadores.csv en GitHub, se publica de nuevo
+    branches: [main]
+    paths: ['legado/**']
 
 concurrency: actualizar     # nunca dos cargas a la vez
 
@@ -35,8 +38,9 @@ jobs:
           python -u robot/racionalizar.py entrada datos/pobreza2018.rda salida "$(cat entrada/MEF_FECHA.txt)"
           python -u robot/tablas.py entrada salida
           python -u robot/fichas.py salida/detalle.csv salida/fichas salida/extra.csv
+          python -u robot/legado.py entrada/CIERRE_INVERSIONES.csv legado/indicadores.csv salida/fichas "$(cat entrada/MEF_FECHA.txt)"
 
-      - name: Publicar fichas técnicas (rama "fichas", fuera de Supabase)
+      - name: Publicar fichas técnicas y Metas de Legado (rama "fichas", fuera de Supabase)
         run: |
           cd salida/fichas
           git init -q -b fichas

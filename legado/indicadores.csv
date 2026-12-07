@@ -1,0 +1,20 @@
+id,metrica,valor,al,meta
+lectura,Lectura (4.º de primaria),32.7,2025,50.7
+matematica,Matemática (4.º de primaria),30,2025,48
+asistencia_secundaria,Asistencia a secundaria,85.8,2025,
+internet_rural,Internet rural,28.4,2025,43
+inclusion_financiera,Inclusión financiera digital,58.5,2025,71.5
+anemia,Anemia (niños de 6 a 35 meses),34.9,2025,17.5
+hierro,Suplementación de hierro,35.8,2025,43.5
+anemia_gestantes,Anemia en gestantes,28.5,2025,14.5
+agua_segura,Acceso a agua segura,39.2,2025,48.5
+vacunas,Vacunación completa,65.8,2025,85.2
+pobreza,Pobreza monetaria,25.7,2025,15
+pobreza_extrema,Pobreza extrema,4.7,2025,
+empleo_informal,Empleo informal,69.8,2025,67.5
+nbi,Acceso universal a servicios básicos (NBI),16.8,2025,14.2
+extorsion,Denuncias por extorsión (ene-jun),12634,2026,
+confianza_pnp,Confianza en la PNP,19.5,2025,22.0
+victimas_no_denuncian,Víctimas que no denuncian,84.8,2025,81.5
+miedo,Miedo a ser víctima,83.9,2025,
+homicidios,Homicidios en el año (por 100 mil hab.),10.7,2025,

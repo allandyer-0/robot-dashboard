@@ -22,6 +22,15 @@ Solo reemplaza datos públicos del MEF e InfObras. **Nunca toca priorizaciones, 
    - Secret: la cadena del paso 3.
 5. **GitHub → Actions → "Actualizar datos del dashboard" → Run workflow** para la primera corrida (unos 10 minutos).
 
+## Metas de Legado
+
+- **Del MEF** (colegios nuevos, colegios renovados, obras de agua): el robot las cuenta solo, cada día.
+- **Del INEI y otras encuestas** (anemia, pobreza, internet rural, etc.): salen una vez al año. Cuando el INEI publique un dato nuevo:
+  1. En GitHub abra **`legado/indicadores.csv`** → lápiz (**Edit**).
+  2. Cambie el número de la fila (`valor`), el año (`al`) y, si cambió, la meta al 2031 (`meta`; vacío = por definir).
+  3. **Commit changes**. En unos minutos el robot vuelve a publicar y el dashboard muestra la cifra nueva.
+- Use punto para decimales (`34.9`) y no borre la columna `id`.
+
 ## Seguimiento
 
 - **Actions** muestra cada corrida: verde = cargó, rojo = falló (GitHub le avisa por correo).
@@ -40,6 +49,8 @@ Solo reemplaza datos públicos del MEF e InfObras. **Nunca toca priorizaciones, 
 | `robot/descargar.py` | Descarga MEF e InfObras |
 | `robot/racionalizar.py` | Obras activas, señales e indicadores |
 | `robot/tablas.py` | Fechas, ubicación, datos extra, ficha técnica, desactivadas y recibidas |
+| `robot/legado.py` | Metas de Legado: cuenta las obras del MEF y publica las cifras del INEI |
+| `legado/indicadores.csv` | Cifras del INEI y otras encuestas (se editan a mano, una vez al año) |
 | `robot/cargar.py` | Carga todo en Supabase (una transacción) |
 | `datos/pobreza2018.rda` | Pobreza monetaria por distrito (INEI 2018) |
 | `.github/workflows/actualizar.yml` | Horario y pasos del robot |
