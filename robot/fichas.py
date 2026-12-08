@@ -3,6 +3,8 @@ El dashboard lee solo el archivo de la obra que se abre: fichas/<3 últimos díg
 Uso: python robot/fichas.py salida/detalle.csv salida/fichas [salida/extra.csv]
 """
 import json, os, sys, pandas as pd
+sys.path.insert(0, os.path.dirname(__file__))
+from textos import limpiar  # descripción técnica legible
 
 ORIGEN, DESTINO = sys.argv[1], sys.argv[2]
 os.makedirs(DESTINO, exist_ok=True)
@@ -26,6 +28,8 @@ for r in d.to_dict('records'):
             except ValueError: continue
         elif k in SINO:
             v = v == 'SI'
+        elif k == 'alternativa':
+            v = limpiar(v)
         f[k] = v
     grupos.setdefault(cui[-3:].zfill(3), {})[cui] = f
 for k, g in grupos.items():
