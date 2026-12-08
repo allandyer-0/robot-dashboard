@@ -6,7 +6,7 @@ on:
   workflow_dispatch:        # botón "Run workflow" para correrlo a mano
   push:                     # al editar legado/indicadores.csv en GitHub, se publica de nuevo
     branches: [main]
-    paths: ['legado/**']
+    paths: ['legado/**', 'elecciones/**']
 
 concurrency: actualizar     # nunca dos cargas a la vez
 
@@ -39,6 +39,7 @@ jobs:
           python -u robot/tablas.py entrada salida
           python -u robot/fichas.py salida/detalle.csv salida/fichas salida/extra.csv
           python -u robot/legado.py entrada/CIERRE_INVERSIONES.csv legado/indicadores.csv salida/fichas "$(cat entrada/MEF_FECHA.txt)"
+          python -u robot/elecciones.py elecciones/segunda_vuelta_2026.csv salida/fichas
 
       - name: Publicar fichas técnicas y Metas de Legado (rama "fichas", fuera de Supabase)
         run: |
