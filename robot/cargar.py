@@ -166,11 +166,45 @@ with cx.cursor() as _c:
         BLOQUES['obra_geo'] = BLOQUES['obra_geo'].replace('(cui, lat, lon, rural)', '(cui, lat, lon)').replace(", coalesce(nullif(rural, '') = '1', false) from carga_geo", ' from carga_geo')
         COLUMNAS['obra_geo'] = ['cui', 'lat', 'lon']
 cx.commit()
+# ---------------------------------------------------------------- Tamaño de la base (plan gratis: 500 MB)
+LIMITE_MB = 420  # sobre esto, el robot compacta las tablas grandes (VACUUM FULL devuelve el espacio)
+GRANDES = ['racionalizar_obra', 'obra_fechas', 'obra_extra', 'obra_geo', 'obra_recibida', 'obra_detalle']
+
+
+def tamano(c):
+    return c.execute('select pg_database_size(current_database()) / 1e6').fetchone()[0]
+
+
+def compactar(c, motivo):
+    """Compacta las tablas del MEF. Corre a las 6 a. m., cuando nadie usa el dashboard (cada tabla se bloquea unos segundos)."""
+    antes = tamano(c); c.commit()
+    c.autocommit = True
+    try:
+        c.execute('set default_transaction_read_only = off')  # por si Supabase puso la base en solo lectura al pasar el límite
+    except Exception as e:
+        print('aviso:', e)
+    try:  # obra_detalle ya no la lee el dashboard (las fichas están en GitHub): se vacía
+        if c.execute('select exists (select 1 from public.obra_detalle limit 1)').fetchone()[0]:
+            c.execute('truncate public.obra_detalle'); print('obra_detalle vaciada (las fichas se leen desde GitHub)')
+    except Exception as e:
+        print('aviso obra_detalle:', e)
+    for t in GRANDES:
+        try:
+            t0 = time.time(); c.execute(f'vacuum full analyze public.{t}'); print(f'  compactada {t} ({time.time() - t0:.0f} s)')
+        except Exception as e:
+            print(f'aviso: no se pudo compactar {t}:', e)
+    c.autocommit = False
+    print(f'Compactación ({motivo}): {antes:.0f} MB → {tamano(c):.0f} MB'); c.commit()
+
+
 # Estado de la base (para el registro)
 ro = cx.execute('show default_transaction_read_only').fetchone()[0]
-mb = cx.execute('select pg_database_size(current_database()) / 1e6').fetchone()[0]
+mb = tamano(cx)
 print(f'Base: {mb:.0f} MB · solo lectura: {ro}')
 cx.commit()
+# Si ya está casi llena (o en solo lectura), se compacta ANTES de cargar para que la carga tenga espacio
+if mb > 470 or ro == 'on':
+    compactar(cx, 'antes de cargar')
 # Seguridad: si el robot no logra ver los CUI de las obras priorizadas (permiso faltante), no retira ninguna obra
 try:
     BORRAR = cx.execute('select count(*) from public.pedido where cui is not null').fetchone()[0] > 0
@@ -218,5 +252,10 @@ if fallas:
 cx.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(infobras)s, 'DD-MM-YYYY'), now(), %(inf)s)", '').replace('%(mef)s),', '%(mef)s)'),
            {'corte': CORTE, 'infobras': INFOBRAS, 'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas.get('recibida', 0)} obras recibidas"})
 cx.commit()
+mb = tamano(cx); cx.commit()
+if mb > LIMITE_MB:
+    compactar(cx, f'después de cargar, la base estaba en {mb:.0f} MB')
+else:
+    print(f'Base después de cargar: {mb:.0f} MB (no hace falta compactar)')
 cx.close()
 print(f'Listo: datos del MEF al {CORTE}' + (f' e InfObras al {INFOBRAS}' if CON_INFOBRAS else ' (InfObras sin cambios)') + f' cargados en {time.time() - t0:.0f} s')
