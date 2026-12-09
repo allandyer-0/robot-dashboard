@@ -167,8 +167,8 @@ with cx.cursor() as _c:
         COLUMNAS['obra_geo'] = ['cui', 'lat', 'lon']
 cx.commit()
 # ---------------------------------------------------------------- Tamaño de la base (plan gratis: 500 MB)
-LIMITE_MB = 420  # sobre esto, el robot compacta las tablas grandes (VACUUM FULL devuelve el espacio)
-GRANDES = ['racionalizar_obra', 'obra_fechas', 'obra_extra', 'obra_geo', 'obra_recibida', 'obra_detalle']
+LIMITE_MB = 470  # sobre esto, el robot compacta las tablas grandes (VACUUM FULL devuelve el espacio)
+GRANDES = ['racionalizar_obra', 'obra_fechas', 'obra_extra', 'obra_geo', 'obra_recibida']
 
 
 def tamano(c):
@@ -183,11 +183,6 @@ def compactar(c, motivo):
         c.execute('set default_transaction_read_only = off')  # por si Supabase puso la base en solo lectura al pasar el límite
     except Exception as e:
         print('aviso:', e)
-    try:  # obra_detalle ya no la lee el dashboard (las fichas están en GitHub): se vacía
-        if c.execute('select exists (select 1 from public.obra_detalle limit 1)').fetchone()[0]:
-            c.execute('truncate public.obra_detalle'); print('obra_detalle vaciada (las fichas se leen desde GitHub)')
-    except Exception as e:
-        print('aviso obra_detalle:', e)
     for t in GRANDES:
         try:
             t0 = time.time(); c.execute(f'vacuum full analyze public.{t}'); print(f'  compactada {t} ({time.time() - t0:.0f} s)')
@@ -253,6 +248,11 @@ cx.execute(FECHAS if CON_INFOBRAS else FECHAS.replace("  ('InfObras', to_date(%(
            {'corte': CORTE, 'infobras': INFOBRAS, 'mef': f"{cuentas['racionalizar']} obras activas", 'inf': f"{cuentas.get('recibida', 0)} obras recibidas"})
 cx.commit()
 mb = tamano(cx); cx.commit()
+# Las 8 tablas más pesadas (para saber qué ocupa espacio)
+for t, sz in cx.execute("select schemaname || '.' || relname, pg_total_relation_size(relid) / 1e6 from pg_statio_all_tables "
+                        "where schemaname not in ('pg_catalog', 'information_schema', 'pg_toast') order by 2 desc limit 8").fetchall():
+    print(f'  {t}: {sz:.0f} MB')
+cx.commit()
 if mb > LIMITE_MB:
     compactar(cx, f'después de cargar, la base estaba en {mb:.0f} MB')
 else:
