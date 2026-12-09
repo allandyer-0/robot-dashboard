@@ -16,7 +16,7 @@ CARGAS = {
                      'beneficiarios, pobreza, registro, primer_dev, ultimo_dev, meses_sin_gasto, anios, costo_benef, ipp, situacion, monto_viable, pim, pmi, '
                      'marco, senales, n_senales, fecha_corte, tipo, fin_programado, meses_atraso, meses_gasto_2026, problema'),
     'fechas': 'cui, inicio, fin, fin_real, tipo',
-    'geo': 'cui, lat, lon',
+    'geo': 'cui, lat, lon, rural',
     'desactivada': 'cui, estado',
     'extra': 'cui, etapa, uep, saldo, modalidad, cierre',
     'recibida': 'cui, fecha_recepcion, codigo_infobras',
@@ -49,8 +49,8 @@ from carga_fechas where nullif(cui, '') is not null
 on conflict (cui) do nothing;
 
 truncate public.obra_geo;
-insert into public.obra_geo (cui, lat, lon)
-select cui, lat::double precision, lon::double precision from carga_geo
+insert into public.obra_geo (cui, lat, lon, rural)
+select cui, lat::double precision, lon::double precision, coalesce(nullif(rural, '') = '1', false) from carga_geo
 where nullif(cui, '') is not null and nullif(lat, '') is not null and nullif(lon, '') is not null on conflict (cui) do nothing;
 
 truncate public.obra_desactivada;
@@ -158,6 +158,14 @@ def cargar_tabla(cx, k, cols):
 
 t0 = time.time()
 cx = conectar()
+# Si aún no se corrió el SQL 57 (columna obra_geo.rural), se carga sin la marca rural
+with cx.cursor() as _c:
+    _c.execute("select 1 from information_schema.columns where table_schema = 'public' and table_name = 'obra_geo' and column_name = 'rural'")
+    if not _c.fetchone():
+        print('aviso: falta la columna obra_geo.rural (correr SQL 57); se carga sin marca rural')
+        BLOQUES['obra_geo'] = BLOQUES['obra_geo'].replace('(cui, lat, lon, rural)', '(cui, lat, lon)').replace(", coalesce(nullif(rural, '') = '1', false) from carga_geo", ' from carga_geo')
+        COLUMNAS['obra_geo'] = ['cui', 'lat', 'lon']
+cx.commit()
 # Estado de la base (para el registro)
 ro = cx.execute('show default_transaction_read_only').fetchone()[0]
 mb = cx.execute('select pg_database_size(current_database()) / 1e6').fetchone()[0]

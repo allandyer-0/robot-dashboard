@@ -7,3 +7,7 @@ Solo votos por partido (sin blancos, nulos ni impugnados).
 - `votos_fuerza_popular`, `votos_juntos_por_el_peru`
 - `electores`: electores hábiles del distrito
 - `electores_ccpp`, `mesas_ccpp`: electores y mesas en centros poblados (mesas 900 mil, zona rural)
+
+`locales_ccpp_2026.csv`: locales de votación en centros poblados (mesas 900 mil), con coordenadas ONPE.
+Columnas: ubigeo (INEI), centro_poblado, lat, lon, electores, mesas.
+El robot marca como **rural** toda obra con coordenadas a menos de 3 km de uno de estos locales (`robot/rural.py`).

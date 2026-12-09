@@ -40,6 +40,7 @@ jobs:
           python -u robot/fichas.py salida/detalle.csv salida/fichas salida/extra.csv
           python -u robot/legado.py entrada/CIERRE_INVERSIONES.csv legado/indicadores.csv salida/fichas "$(cat entrada/MEF_FECHA.txt)"
           python -u robot/elecciones.py elecciones/segunda_vuelta_2026.csv salida/fichas
+          python -u robot/rural.py elecciones/locales_ccpp_2026.csv salida
 
       - name: Publicar fichas técnicas y Metas de Legado (rama "fichas", fuera de Supabase)
         run: |
