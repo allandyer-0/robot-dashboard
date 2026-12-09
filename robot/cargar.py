@@ -207,7 +207,7 @@ for k, cols in CARGAS.items():
     try:
         cx.rollback()
         cx.autocommit = True
-        cx.execute(f'analyze public.{DESTINO[k]}')
+        cx.execute(f'vacuum (analyze) public.{DESTINO[k]}')  # deja reutilizable el espacio de las filas reemplazadas (evita que la base crezca)
     except Exception:
         pass
     finally:
