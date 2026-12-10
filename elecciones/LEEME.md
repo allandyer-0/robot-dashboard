@@ -1,7 +1,7 @@
 # Segunda vuelta presidencial 2026 (por distrito)
 
 `segunda_vuelta_2026.csv`: resultados oficiales ONPE agregados por distrito (solo Perú, sin extranjero).
-Solo votos por partido (sin blancos, nulos ni impugnados).
+Solo votos por partido (sin blancos, nulos ni impugnados). La fila `EXTRANJERO` es el voto en el extranjero (no tiene distrito; se suma al total nacional).
 
 - `ubigeo`: código INEI del distrito (el de ONPE se cruzó por nombre y, en los distritos nuevos, por ubicación en el mapa).
 - `votos_fuerza_popular`, `votos_juntos_por_el_peru`
